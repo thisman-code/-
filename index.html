@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>消費税計算</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f5;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            color: #333;
+            overflow: hidden;
+        }
+
+        .header {
+            background: white;
+            padding: 12px 20px;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .container {
+            flex: 1;
+            padding: 12px;
+            max-width: 500px;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 10px;
+            background: white;
+            border-radius: 8px;
+            padding: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            background: transparent;
+            color: #666;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .mode-btn.active {
+            background: #333;
+            color: white;
+        }
+
+        .input-section {
+            background: white;
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+
+        .input-label {
+            font-size: 11px;
+            color: #666;
+            margin-bottom: 4px;
+            font-weight: 500;
+        }
+
+        .input-display {
+            text-align: right;
+            font-size: 28px;
+            font-weight: 400;
+            margin-bottom: 2px;
+            min-height: 32px;
+            word-wrap: break-word;
+            color: #333;
+        }
+
+        .input-unit {
+            text-align: right;
+            font-size: 11px;
+            color: #999;
+        }
+
+        .results {
+            background: white;
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .result-row:last-child {
+            border-bottom: none;
+        }
+
+        .result-label-container {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .result-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .edit-btn {
+            background: #f0f0f0;
+            border: none;
+            padding: 3px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            cursor: pointer;
+            color: #666;
+        }
+
+        .edit-btn:active {
+            background: #e0e0e0;
+        }
+
+        .result-value {
+            text-align: right;
+        }
+
+        .result-main {
+            font-size: 16px;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .result-detail {
+            font-size: 10px;
+            color: #999;
+            margin-top: 1px;
+        }
+
+        .calculator {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            flex: 1;
+        }
+
+        .calc-btn {
+            border: none;
+            border-radius: 8px;
+            font-size: 20px;
+            font-weight: 400;
+            cursor: pointer;
+            transition: all 0.1s;
+            background: white;
+            color: #333;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .calc-btn:active {
+            transform: scale(0.95);
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .calc-btn.operator {
+            background: #666;
+            color: white;
+            font-size: 22px;
+        }
+
+        .calc-btn.clear {
+            background: #999;
+            color: white;
+            font-size: 16px;
+        }
+
+        .calc-btn.wide {
+            grid-column: span 2;
+            border-radius: 50px;
+        }
+
+        /* モーダル */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            max-width: 280px;
+            width: 90%;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #333;
+        }
+
+        .modal-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            margin-bottom: 12px;
+            -webkit-appearance: none;
+        }
+        
+        .modal-input:focus {
+            outline: none;
+            border-color: #333;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+        
+        .modal-btn:active {
+            transform: scale(0.98);
+        }
+
+        .modal-btn.cancel {
+            background: #f0f0f0;
+            color: #666;
+        }
+
+        .modal-btn.confirm {
+            background: #333;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>消費税計算</h1>
+    </div>
+
+    <div class="container">
+        <div class="mode-selector">
+            <button class="mode-btn active" data-mode="tax-included">税抜 → 税込</button>
+            <button class="mode-btn" data-mode="tax-excluded">税込 → 税抜</button>
+        </div>
+
+        <div class="input-section">
+            <div class="input-label" id="inputLabel">税抜価格を入力</div>
+            <div class="input-display" id="display">0</div>
+            <div class="input-unit">円</div>
+        </div>
+
+        <div class="results" id="results">
+            <div class="result-row">
+                <div class="result-label-container">
+                    <span class="result-label">8%</span>
+                </div>
+                <div class="result-value">
+                    <div class="result-main" id="result8">¥0</div>
+                    <div class="result-detail" id="detail8">0 + 0</div>
+                </div>
+            </div>
+            <div class="result-row">
+                <div class="result-label-container">
+                    <span class="result-label">10%</span>
+                </div>
+                <div class="result-value">
+                    <div class="result-main" id="result10">¥0</div>
+                    <div class="result-detail" id="detail10">0 + 0</div>
+                </div>
+            </div>
+            <div class="result-row">
+                <div class="result-label-container">
+                    <span class="result-label" id="customLabel">カスタム (5%)</span>
+                    <button class="edit-btn" onclick="editCustomRate()">編集</button>
+                </div>
+                <div class="result-value">
+                    <div class="result-main" id="resultCustom">¥0</div>
+                    <div class="result-detail" id="detailCustom">0 + 0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="calculator">
+            <button class="calc-btn operator" onclick="deleteLastDigit()">⌫</button>
+            <button class="calc-btn clear wide" onclick="clearAll()">AC</button>
+            <button class="calc-btn operator" onclick="setOperator('÷')">÷</button>
+            
+            <button class="calc-btn" onclick="appendNumber('7')">7</button>
+            <button class="calc-btn" onclick="appendNumber('8')">8</button>
+            <button class="calc-btn" onclick="appendNumber('9')">9</button>
+            <button class="calc-btn operator" onclick="setOperator('×')">×</button>
+            
+            <button class="calc-btn" onclick="appendNumber('4')">4</button>
+            <button class="calc-btn" onclick="appendNumber('5')">5</button>
+            <button class="calc-btn" onclick="appendNumber('6')">6</button>
+            <button class="calc-btn operator" onclick="setOperator('−')">−</button>
+            
+            <button class="calc-btn" onclick="appendNumber('1')">1</button>
+            <button class="calc-btn" onclick="appendNumber('2')">2</button>
+            <button class="calc-btn" onclick="appendNumber('3')">3</button>
+            <button class="calc-btn operator" onclick="setOperator('+')">+</button>
+            
+            <button class="calc-btn" onclick="appendNumber('0')">0</button>
+            <button class="calc-btn" onclick="appendNumber('00')">00</button>
+            <button class="calc-btn" onclick="appendDecimal()">.</button>
+            <button class="calc-btn operator" onclick="calculateResult()">=</button>
+        </div>
+    </div>
+
+    <!-- カスタム税率編集モーダル -->
+    <div class="modal" id="customRateModal">
+        <div class="modal-content">
+            <div class="modal-title">カスタム税率を設定</div>
+            <input type="number" class="modal-input" id="customRateInput" placeholder="税率を入力 (例: 5)" step="0.1" min="0" max="100">
+            <div class="modal-buttons">
+                <button class="modal-btn cancel" onclick="closeModal()">キャンセル</button>
+                <button class="modal-btn confirm" onclick="saveCustomRate()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentValue = '0';
+        let previousValue = '';
+        let operator = '';
+        let currentMode = 'tax-included';
+        let customRate = 5;
+
+        // モード切り替え
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                currentMode = this.dataset.mode;
+                updateInputLabel();
+                calculate();
+            });
+        });
+
+        function updateInputLabel() {
+            const label = document.getElementById('inputLabel');
+            if (currentMode === 'tax-included') {
+                label.textContent = '税抜価格を入力';
+            } else {
+                label.textContent = '税込価格を入力';
+            }
+        }
+
+        // キーボード入力対応
+        document.addEventListener('keydown', function(e) {
+            if ((e.key >= '0' && e.key <= '9')) {
+                e.preventDefault();
+                appendNumber(e.key);
+            } else if (e.key === '.') {
+                e.preventDefault();
+                appendDecimal();
+            } else if (e.key === 'Backspace' || e.key === 'Delete') {
+                e.preventDefault();
+                deleteLastDigit();
+            } else if (e.key === 'Escape' || e.key.toLowerCase() === 'c') {
+                e.preventDefault();
+                clearAll();
+            } else if (e.key === 'Enter' || e.key === '=') {
+                e.preventDefault();
+                calculateResult();
+            } else if (e.key === '+') {
+                e.preventDefault();
+                setOperator('+');
+            } else if (e.key === '-') {
+                e.preventDefault();
+                setOperator('−');
+            } else if (e.key === '*') {
+                e.preventDefault();
+                setOperator('×');
+            } else if (e.key === '/') {
+                e.preventDefault();
+                setOperator('÷');
+            }
+        });
+
+        function appendNumber(num) {
+            if (currentValue === '0') {
+                currentValue = num;
+            } else {
+                currentValue += num;
+            }
+            updateDisplay();
+            calculate();
+        }
+
+        function appendDecimal() {
+            if (!currentValue.includes('.')) {
+                currentValue += '.';
+                updateDisplay();
+            }
+        }
+
+        function deleteLastDigit() {
+            if (currentValue.length > 1) {
+                currentValue = currentValue.slice(0, -1);
+            } else {
+                currentValue = '0';
+            }
+            updateDisplay();
+            calculate();
+        }
+
+        function clearAll() {
+            currentValue = '0';
+            previousValue = '';
+            operator = '';
+            updateDisplay();
+            calculate();
+        }
+
+        function setOperator(op) {
+            if (previousValue && operator && currentValue !== '0') {
+                calculateResult();
+            }
+            operator = op;
+            previousValue = currentValue;
+            currentValue = '0';
+            updateDisplay();
+        }
+
+        function calculateResult() {
+            if (!previousValue || !operator) return;
+            
+            const prev = parseFloat(previousValue);
+            const current = parseFloat(currentValue);
+            let result = 0;
+
+            switch(operator) {
+                case '+':
+                    result = prev + current;
+                    break;
+                case '−':
+                    result = prev - current;
+                    break;
+                case '×':
+                    result = prev * current;
+                    break;
+                case '÷':
+                    result = current !== 0 ? prev / current : 0;
+                    break;
+            }
+
+            currentValue = result.toString();
+            previousValue = '';
+            operator = '';
+            updateDisplay();
+            calculate();
+        }
+
+        function updateDisplay() {
+            document.getElementById('display').textContent = currentValue;
+        }
+
+        function formatCurrency(num) {
+            return '¥' + Math.round(num).toLocaleString('ja-JP');
+        }
+
+        function calculate() {
+            const baseValue = parseFloat(currentValue) || 0;
+
+            if (currentMode === 'tax-included') {
+                calculateTaxIncluded(baseValue);
+            } else {
+                calculateTaxExcluded(baseValue);
+            }
+        }
+
+        function calculateTaxIncluded(baseValue) {
+            // 8%
+            const tax8 = baseValue * 0.08;
+            const total8 = Math.round((baseValue + tax8) * 100) / 100;
+            document.getElementById('result8').textContent = formatCurrency(total8);
+            document.getElementById('detail8').textContent = `${Math.round(baseValue)} + ${Math.round(tax8)}`;
+
+            // 10%
+            const tax10 = baseValue * 0.10;
+            const total10 = Math.round((baseValue + tax10) * 100) / 100;
+            document.getElementById('result10').textContent = formatCurrency(total10);
+            document.getElementById('detail10').textContent = `${Math.round(baseValue)} + ${Math.round(tax10)}`;
+
+            // カスタム
+            const taxCustom = baseValue * (customRate / 100);
+            const totalCustom = Math.round((baseValue + taxCustom) * 100) / 100;
+            document.getElementById('resultCustom').textContent = formatCurrency(totalCustom);
+            document.getElementById('detailCustom').textContent = `${Math.round(baseValue)} + ${Math.round(taxCustom)}`;
+        }
+
+        function calculateTaxExcluded(totalValue) {
+            // 8%
+            const base8 = totalValue / 1.08;
+            const tax8 = totalValue - base8;
+            document.getElementById('result8').textContent = formatCurrency(base8);
+            document.getElementById('detail8').textContent = `${Math.round(totalValue)} − ${Math.round(tax8)}`;
+
+            // 10%
+            const base10 = totalValue / 1.10;
+            const tax10 = totalValue - base10;
+            document.getElementById('result10').textContent = formatCurrency(base10);
+            document.getElementById('detail10').textContent = `${Math.round(totalValue)} − ${Math.round(tax10)}`;
+
+            // カスタム
+            const baseCustom = totalValue / (1 + customRate / 100);
+            const taxCustom = totalValue - baseCustom;
+            document.getElementById('resultCustom').textContent = formatCurrency(baseCustom);
+            document.getElementById('detailCustom').textContent = `${Math.round(totalValue)} − ${Math.round(taxCustom)}`;
+        }
+
+        function editCustomRate() {
+            const input = document.getElementById('customRateInput');
+            input.value = '';
+            document.getElementById('customRateModal').classList.add('show');
+            setTimeout(() => {
+                input.focus();
+                input.value = customRate;
+                input.select();
+            }, 100);
+        }
+
+        function closeModal() {
+            document.getElementById('customRateModal').classList.remove('show');
+        }
+
+        function saveCustomRate() {
+            const newRate = parseFloat(document.getElementById('customRateInput').value);
+            if (!isNaN(newRate) && newRate >= 0 && newRate <= 100) {
+                customRate = Math.round(newRate * 10) / 10; // 小数第1位まで
+                document.getElementById('customLabel').textContent = `カスタム (${customRate}%)`;
+                calculate();
+                closeModal();
+            } else {
+                alert('0から100の間の数値を入力してください');
+            }
+        }
+
+        // モーダル外クリックで閉じる（ボタンクリックは除外）
+        document.getElementById('customRateModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeModal();
+            }
+        });
+
+        // Enterキーでモーダル保存
+        document.getElementById('customRateInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                saveCustomRate();
+            }
+        });
+
+        // 初期表示
+        updateDisplay();
+        calculate();
+    </script>
+</body>
+</html>
