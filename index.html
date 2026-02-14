@@ -28,11 +28,11 @@
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
             background: #f5f5f5;
-            height: 100vh;
+            min-height: 100vh;
             display: flex;
             flex-direction: column;
             color: #333;
-            overflow: hidden;
+            padding-bottom: 60px; /* 下部に余白を追加 */
         }
 
         .header {
@@ -51,13 +51,12 @@
 
         .container {
             flex: 1;
-            padding: 12px;
+            padding: 12px 12px 20px 12px; /* 下部パディングを増やす */
             max-width: 500px;
             width: 100%;
             margin: 0 auto;
             display: flex;
             flex-direction: column;
-            overflow: hidden;
         }
 
         .mode-selector {
@@ -185,7 +184,7 @@
             display: grid;
             grid-template-columns: repeat(4, 1fr);
             gap: 8px;
-            flex: 1;
+            margin-bottom: 16px; /* 下部マージンを追加 */
         }
 
         .calc-btn {
@@ -201,6 +200,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            min-height: 60px;
         }
 
         .calc-btn:active {
@@ -212,6 +212,10 @@
             background: #666;
             color: white;
             font-size: 22px;
+        }
+
+        .calc-btn.operator.active {
+            background: #ff9500;
         }
 
         .calc-btn.clear {
@@ -302,6 +306,13 @@
         .modal-btn.confirm {
             background: #333;
             color: white;
+        }
+
+        /* スクロール可能にする */
+        @media (max-height: 700px) {
+            body {
+                overflow-y: auto;
+            }
         }
     </style>
 </head>
@@ -398,6 +409,7 @@
         let operator = '';
         let currentMode = 'tax-included';
         let customRate = 5;
+        let waitingForNewNumber = false;
 
         // モード切り替え
         document.querySelectorAll('.mode-btn').forEach(btn => {
@@ -452,20 +464,28 @@
         });
 
         function appendNumber(num) {
-            if (currentValue === '0') {
+            if (waitingForNewNumber) {
                 currentValue = num;
+                waitingForNewNumber = false;
             } else {
-                currentValue += num;
+                if (currentValue === '0') {
+                    currentValue = num;
+                } else {
+                    currentValue += num;
+                }
             }
             updateDisplay();
             calculate();
         }
 
         function appendDecimal() {
-            if (!currentValue.includes('.')) {
+            if (waitingForNewNumber) {
+                currentValue = '0.';
+                waitingForNewNumber = false;
+            } else if (!currentValue.includes('.')) {
                 currentValue += '.';
-                updateDisplay();
             }
+            updateDisplay();
         }
 
         function deleteLastDigit() {
@@ -482,22 +502,45 @@
             currentValue = '0';
             previousValue = '';
             operator = '';
+            waitingForNewNumber = false;
             updateDisplay();
             calculate();
+            clearOperatorHighlight();
         }
 
         function setOperator(op) {
-            if (previousValue && operator && currentValue !== '0') {
+            if (previousValue !== '' && operator !== '' && !waitingForNewNumber) {
                 calculateResult();
             }
-            operator = op;
+            
             previousValue = currentValue;
-            currentValue = '0';
-            updateDisplay();
+            operator = op;
+            waitingForNewNumber = true;
+            
+            // オペレーターボタンのハイライト
+            highlightOperator(op);
+        }
+
+        function highlightOperator(op) {
+            clearOperatorHighlight();
+            document.querySelectorAll('.calc-btn.operator').forEach(btn => {
+                if (btn.textContent === op) {
+                    btn.classList.add('active');
+                }
+            });
+        }
+
+        function clearOperatorHighlight() {
+            document.querySelectorAll('.calc-btn.operator').forEach(btn => {
+                btn.classList.remove('active');
+            });
         }
 
         function calculateResult() {
-            if (!previousValue || !operator) return;
+            if (!previousValue || !operator || waitingForNewNumber) {
+                clearOperatorHighlight();
+                return;
+            }
             
             const prev = parseFloat(previousValue);
             const current = parseFloat(currentValue);
@@ -514,19 +557,37 @@
                     result = prev * current;
                     break;
                 case '÷':
-                    result = current !== 0 ? prev / current : 0;
+                    if (current === 0) {
+                        alert('0で割ることはできません');
+                        clearAll();
+                        return;
+                    }
+                    result = prev / current;
                     break;
             }
 
+            // 結果を丸める（小数点以下2桁まで）
+            result = Math.round(result * 100) / 100;
+            
             currentValue = result.toString();
             previousValue = '';
             operator = '';
+            waitingForNewNumber = true;
+            
             updateDisplay();
             calculate();
+            clearOperatorHighlight();
         }
 
         function updateDisplay() {
-            document.getElementById('display').textContent = currentValue;
+            const displayValue = parseFloat(currentValue);
+            if (!isNaN(displayValue)) {
+                document.getElementById('display').textContent = displayValue.toLocaleString('ja-JP', {
+                    maximumFractionDigits: 10
+                });
+            } else {
+                document.getElementById('display').textContent = currentValue;
+            }
         }
 
         function formatCurrency(num) {
@@ -610,7 +671,7 @@
             }
         }
 
-        // モーダル外クリックで閉じる（ボタンクリックは除外）
+        // モーダル外クリックで閉じる
         document.getElementById('customRateModal').addEventListener('click', function(e) {
             if (e.target === this) {
                 closeModal();
